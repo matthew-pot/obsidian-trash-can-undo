@@ -1,0 +1,54 @@
+[English](README.md) | [日本語](README.ja.md) | [简体中文](README.zh.md) | [한국어](README.ko.md) | **Español** | [Português (Brasil)](README.pt-BR.md)
+
+# Trash Can Undo
+
+Deshaz la eliminación de archivos y carpetas en Obsidian con **Ctrl+Z** (**Cmd+Z** en Mac), o restáuralos desde una papelera en la barra de estado.
+
+> Estado: 0.1.0. Consulta los cambios en [CHANGELOG.md](CHANGELOG.md) (en inglés).
+
+## Qué hace
+
+- Guarda una copia de cada archivo o carpeta justo antes de que se elimine, ya sea desde el explorador de archivos, un comando, la CLI u otro plugin.
+- **Ctrl/Cmd+Z** restaura la última eliminación cuando no hay nada más que deshacer, por ejemplo justo después de eliminar en el explorador de archivos. Los archivos eliminados juntos (varios seleccionados a la vez) vuelven juntos. Vuelve a presionarlo para restaurar la eliminación anterior.
+- En Mac, **Edit › Undo** en la barra de menús hace lo mismo.
+- Dentro de una nota, Ctrl/Cmd+Z restaura la eliminación solo si no has editado esa nota desde entonces; si la editaste, deshace tu edición como siempre. Los campos de texto (por ejemplo, al cambiar un nombre) y los cuadros de diálogo no se ven afectados.
+- Después de eliminar aparece un aviso con un botón **Deshacer**.
+- La **papelera** abajo a la derecha muestra cuántos elementos se guardan. Haz clic en ella para verlos, filtrarlos, restaurarlos uno por uno o todos a la vez, o eliminarlos para siempre.
+- Los archivos vuelven a su lugar con sus fechas de creación y modificación. Si ahora hay algo con el mismo nombre, el archivo restaurado se llama, por ejemplo, `Note 1.md`. Las carpetas vuelven con todo su contenido. Los archivos que estaban abiertos en una pestaña se vuelven a abrir.
+- Funciona sin importar la opción de *Archivos eliminados* en *Configuración › Archivos y enlaces*, incluso *Eliminar permanentemente*.
+- Comandos: *Restaurar los últimos archivos eliminados* y *Abrir la papelera*.
+- La interfaz y la configuración están disponibles en 15 idiomas, según el idioma configurado en Obsidian.
+
+## Configuración
+
+| Opción | Valor predeterminado |
+|---|---|
+| Deshacer eliminaciones con Ctrl/Cmd+Z | Activado |
+| También en el editor | Activado |
+| Límite de tiempo para Ctrl/Cmd+Z | 10 minutos (las eliminaciones anteriores se restauran desde la papelera) |
+| Mostrar un aviso al eliminar | Activado |
+| Volver a abrir los archivos restaurados | Activado |
+| Papelera en la barra de estado / cinta | Barra de estado en escritorio, cinta en móviles |
+| Conservar durante | 30 días |
+| Eliminación más grande que se conserva | 100 MB |
+| Tamaño total | 1000 MB |
+
+## Cómo funciona y limitaciones
+
+- Las copias se guardan en `<carpeta de configuración>/plugins/trash-can-undo/stash/`, solo en este dispositivo. No forman parte de tus notas y no se sincronizan.
+- La eliminación propia de Obsidian se sigue haciendo como siempre, así que un archivo restaurado también puede seguir en la papelera del sistema o en la carpeta `.trash` de la bóveda.
+- Los cambios o eliminaciones hechos fuera de Obsidian (Finder, sincronización desde otro dispositivo) no se detectan.
+- Las eliminaciones más grandes que *Eliminación más grande que se conserva* no se guardan; un aviso lo indica.
+
+## Instalación (manual)
+
+Copia `main.js`, `manifest.json` y `styles.css` en `<bóveda>/.obsidian/plugins/trash-can-undo/` y luego activa **Trash Can Undo** en *Configuración › Plugins de la comunidad*.
+
+## Desarrollo
+
+```sh
+npm install
+npm run dev     # watch build
+npm test        # unit tests
+npm run lint && npm run lint:rules && npm run typecheck
+```

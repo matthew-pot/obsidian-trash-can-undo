@@ -1,3 +1,5 @@
+[English](README.md) | **日本語** | [简体中文](README.zh.md) | [한국어](README.ko.md) | [Español](README.es.md) | [Português (Brasil)](README.pt-BR.md)
+
 # Trash Can Undo
 
 Obsidian で削除したファイルやフォルダを **Ctrl+Z**（Mac は **Cmd+Z**）で元に戻せるようにし、ステータスバーのゴミ箱からも戻せるようにするプラグインです。
