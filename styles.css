@@ -1,18 +1,36 @@
 /* Trash Can Undo */
 
+/* ステータスバーのゴミ箱：周りの灰色に埋もれないよう、テーマのアクセントカラーで表示する
+   （Obsidian がライト・ダークそれぞれで読みやすい明るさに調整した色） */
 .tcu-status {
   display: flex;
   align-items: center;
   gap: 4px;
+  color: var(--text-accent);
+}
+
+/* ライトモードのアクセントカラーは明るめで、明るい背景では文字（件数）が読みにくいので少し濃くする */
+.theme-light .tcu-status {
+  color: color-mix(in srgb, var(--text-accent) 75%, var(--text-normal));
+}
+
+.tcu-status:hover {
+  color: var(--text-accent-hover);
 }
 
 .tcu-status-icon {
   display: flex;
 }
 
-.tcu-status-icon svg {
-  width: var(--icon-xs);
-  height: var(--icon-xs);
+/* 見つけやすいよう、ステータスバーのほかのアイコン（--icon-s）より一回り大きくする。
+   線は細くすると見えにくくなるので、太さはそのまま */
+.status-bar-item .tcu-status-icon .svg-icon {
+  --icon-size: var(--icon-l);
+  --icon-stroke: var(--icon-s-stroke-width);
+}
+
+.tcu-status-count {
+  font-weight: var(--font-semibold);
 }
 
 .tcu-status-count:empty {

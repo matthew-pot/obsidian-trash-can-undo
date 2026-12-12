@@ -2,6 +2,11 @@
 
 All notable changes to Trash Can Undo. Versions follow the release tags on GitHub.
 
+## 0.1.3 — 2026-12-13
+
+### Changed
+- The trash can in the status bar is larger and drawn in the theme's accent color, so it is easy to find in both light and dark mode.
+
 ## 0.1.2 — 2026-12-13
 
 ### Fixed
