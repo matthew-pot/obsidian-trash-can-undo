@@ -1,0 +1,32 @@
+{
+  "name": "obsidian-trash-can-undo",
+  "version": "0.1.0",
+  "description": "Undo deleting files and folders with Ctrl/Cmd+Z, or restore them from a trash can in the status bar.",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "dev": "node esbuild.config.mjs",
+    "build": "tsc --noEmit --skipLibCheck && node esbuild.config.mjs production",
+    "typecheck": "tsc --noEmit --skipLibCheck",
+    "test": "vitest run",
+    "lint:rules": "node scripts/check-rules.mjs",
+    "lint": "eslint ."
+  },
+  "author": "Matthew",
+  "license": "MIT",
+  "dependencies": {
+    "monkey-around": "^3.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.24.2",
+    "eslint": "^9.39.5",
+    "eslint-plugin-obsidianmd": "^0.6.0",
+    "jsdom": "^25.0.1",
+    "obsidian": "^1.14.4",
+    "tslib": "^2.9.1",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^2.1.9"
+  }
+}
