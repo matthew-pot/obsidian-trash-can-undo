@@ -70,6 +70,12 @@ export default class TrashCanUndoPlugin extends Plugin {
       if (menu.start()) {
         this.menuUndo = menu;
         this.register(() => menu.stop());
+        // 削除を取り消せる間だけ、メニューの差し替えが外れていないか確かめる
+        this.registerInterval(
+          window.setInterval(() => {
+            if (this.menuUndoNeeded()) menu.check();
+          }, 250),
+        );
       }
     }
     this.registerEvent(this.app.workspace.on("window-open", (win) => this.registerUndoKey(win.win)));
@@ -160,6 +166,14 @@ export default class TrashCanUndoPlugin extends Plugin {
     );
     // macOS：Obsidian はウィンドウが前面に来るとメニューを設定し直すので、差し替え直す
     this.registerDomEvent(win, "focus", () => this.menuUndo?.schedule());
+  }
+
+  /** メニューの「取り消す」で戻せる削除があるか（控えがあり、有効時間内）。 */
+  private menuUndoNeeded(): boolean {
+    const latest = this.store.entries[this.store.entries.length - 1];
+    if (!latest) return false;
+    const minutes = this.settings.undoWindowMinutes;
+    return minutes <= 0 || Date.now() - latest.deletedAt <= minutes * 60_000;
   }
 
   /** メニューバーの「編集 › 取り消す」。削除を戻したら true（戻さなければ OS の取り消しに任せる）。 */

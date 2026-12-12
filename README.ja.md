@@ -4,7 +4,7 @@
 
 Obsidian で削除したファイルやフォルダを **Ctrl+Z**（Mac は **Cmd+Z**）で元に戻せるようにし、ステータスバーのゴミ箱からも戻せるようにするプラグインです。
 
-> 状態：0.1.0。変更点は [CHANGELOG.ja.md](CHANGELOG.ja.md) を参照してください。
+> 状態：0.1.1。変更点は [CHANGELOG.ja.md](CHANGELOG.ja.md) を参照してください。
 
 ## できること
 

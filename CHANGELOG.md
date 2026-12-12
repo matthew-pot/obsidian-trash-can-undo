@@ -2,6 +2,16 @@
 
 All notable changes to Trash Can Undo. Versions follow the release tags on GitHub.
 
+## 0.1.1 — 2026-12-13
+
+### Changed
+- The plugin description mentions **Edit › Undo**.
+- Times in the trash can use the browser's own formatting instead of Obsidian's moment.
+- Release files now come with GitHub artifact attestations.
+
+### Fixed
+- **Edit › Undo** in the menu bar could fail to restore a file deleted from the file explorer, because Obsidian set its own menu again a moment after the deletion.
+
 ## 0.1.0 — 2026-12-12
 
 ### Added

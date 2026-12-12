@@ -4,7 +4,7 @@
 
 Undo deleting files and folders in Obsidian with **Ctrl+Z** (**Cmd+Z** on Mac), or restore them from a trash can in the status bar.
 
-> Status: 0.1.0. See [CHANGELOG.md](CHANGELOG.md).
+> Status: 0.1.1. See [CHANGELOG.md](CHANGELOG.md).
 
 ## What it does
 

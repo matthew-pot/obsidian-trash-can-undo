@@ -1,7 +1,8 @@
 // ゴミ箱の一覧。新しい順に並べ、1件ずつ「元に戻す」「完全に削除」ができる。
 
-import { Modal, moment, setIcon, setTooltip, type App } from "obsidian";
+import { Modal, setIcon, setTooltip, type App } from "obsidian";
 import { displayName, parentOf, formatSize } from "../paths";
+import { absoluteTime, relativeTime } from "../time";
 import type { StashEntry } from "../store";
 import type TrashCanUndoPlugin from "../main";
 
@@ -80,10 +81,10 @@ export class TrashModal extends Modal {
         parentOf(e.root) || t("modal.inRoot"),
         ...(e.folder ? [t("modal.folderFiles", { count: files })] : []),
         formatSize(e.size),
-        moment(e.deletedAt).fromNow(),
+        relativeTime(e.deletedAt, Date.now(), this.plugin.i18n.locale),
       ];
       const metaEl = info.createDiv({ cls: "tcu-meta", text: meta.join(" · ") });
-      setTooltip(metaEl, moment(e.deletedAt).format("LLL"));
+      setTooltip(metaEl, absoluteTime(e.deletedAt, this.plugin.i18n.locale));
 
       const restore = row.createEl("button", { cls: "tcu-restore", text: t("modal.restore") });
       restore.addEventListener("click", () => {

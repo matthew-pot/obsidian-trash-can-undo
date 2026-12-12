@@ -8,6 +8,9 @@ on:
 
 permissions:
   contents: write
+  # ビルド元を証明する（artifact attestations）ため
+  id-token: write
+  attestations: write
 
 jobs:
   release:
@@ -39,6 +42,13 @@ jobs:
       - run: npm run lint:rules
       - run: npm test
       - run: npm run build
+      - name: Attest the release assets
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
       - name: Create a draft release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

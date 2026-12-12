@@ -5,9 +5,9 @@
 // そこで、同じ名前とショートカットのまま中身だけ差し替えた編集メニューを、このウィンドウが前面にある間だけ使う。
 // 差し替えた項目は、削除を戻せる場面では復元を、それ以外では元と同じ OS の取り消し（webContents.undo）を行う。
 //
-// Obsidian はウィンドウが前面に来るたびと、メニューを作り直すたび（ipcRenderer の "set-menu"）に、
-// 自分のメニューを設定し直す。開いているファイルが変わったとき（"update-menu-items"）も同じ。そのあとで差し替え直す。
-
+// Obsidian はウィンドウが前面に来たとき、開いているファイルが変わったとき（少し遅れて）、ショートカットを変えたときなどに
+// 自分のメニューを設定し直す。そこで、削除を取り消せる間だけ短い間隔でメニューを確かめ、外れていたら差し替え直す
+// （check()）。それ以外の間は何もしない。
 
 interface ElectronMenuItem {
   label: string;
@@ -32,9 +32,6 @@ interface Remote {
   MenuItem: new (options: Record<string, unknown>) => ElectronMenuItem;
   getCurrentWindow(): ElectronWindow & { isFocused(): boolean };
 }
-interface IpcRenderer {
-  send(channel: string, ...args: unknown[]): void;
-}
 
 export interface MenuUndoHandler {
   /** メニューの「取り消す」が選ばれた（またはショートカットで呼ばれた）。削除を戻したら true。 */
@@ -46,33 +43,23 @@ export class MenuUndo {
   /** 差し替える前のメニュー（後片付けで戻す）と、差し替えたメニュー。 */
   private original: ElectronMenu | null = null;
   private patched: ElectronMenu | null = null;
-  private restoreSend: (() => void) | null = null;
   private timer = 0;
 
   constructor(private readonly handler: MenuUndoHandler) {}
 
   /** 使えない環境（モバイル・Windows・Linux・API の変化）では何もしない。 */
   start(): boolean {
+    // Electron は Obsidian が実行時に渡す（デスクトップのみ）。import では読めないので window.require を使う
+    const req = (window as unknown as { require?: (id: string) => unknown }).require;
     try {
-      const electron = require("electron") as { remote?: Remote; ipcRenderer?: IpcRenderer };
-      this.remote = electron.remote ?? null;
-      const ipc = electron.ipcRenderer;
-      if (!this.remote || !ipc) return false;
-      // Obsidian がメニューを作り直したり、項目を更新して設定し直したら（開いているファイルが変わるたびなど）、差し替え直す
-      const send = ipc.send.bind(ipc);
-      ipc.send = (channel: string, ...args: unknown[]) => {
-        send(channel, ...args);
-        if (channel === "set-menu" || channel === "update-menu-items") this.schedule();
-      };
-      this.restoreSend = () => {
-        ipc.send = send;
-      };
-      this.schedule();
-      return true;
-    } catch (e) {
-      console.error("Trash Can Undo: menu undo is not available", e);
-      return false;
+      const electron = req?.("electron") as { remote?: Remote } | undefined;
+      this.remote = electron?.remote ?? null;
+    } catch {
+      this.remote = null;
     }
+    if (!this.remote) return false;
+    this.schedule();
+    return true;
   }
 
   /** ウィンドウが前面に来たときなどに呼ぶ。Obsidian が自分のメニューを設定し終えてから差し替える。 */
@@ -81,10 +68,13 @@ export class MenuUndo {
     this.timer = window.setTimeout(() => this.apply(), 50);
   }
 
+  /** 定期的に呼ぶ。差し替えが外れていたら直す（このウィンドウが前面で、まだ差し替えていないときだけ）。 */
+  check(): void {
+    this.apply();
+  }
+
   stop(): void {
     window.clearTimeout(this.timer);
-    this.restoreSend?.();
-    this.restoreSend = null;
     const remote = this.remote;
     if (remote && this.original && this.patched && remote.Menu.getApplicationMenu() === this.patched) {
       try {

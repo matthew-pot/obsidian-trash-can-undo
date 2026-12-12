@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { absoluteTime, relativeTime } from "../src/time";
 import { ancestorsOf, displayName, formatSize, freePath, remap } from "../src/paths";
 import { TrashStore, type BlobIO, type StashEntry } from "../src/store";
 import { isUndoKey, shouldUndoDeletion, type KeyLike, type UndoContext } from "../src/undo-key";
@@ -122,5 +123,16 @@ describe("undo key", () => {
     expect(shouldUndoDeletion({ ...base, activeEditedAt: 500 })).toBe(true);
     expect(shouldUndoDeletion({ ...base, now: 1000 + 11 * 60_000 })).toBe(false);
     expect(shouldUndoDeletion({ ...base, now: 1000 + 11 * 60_000, windowMinutes: 0 })).toBe(true);
+  });
+});
+
+describe("time", () => {
+  it("relative and absolute times follow the locale", () => {
+    const now = Date.UTC(2026, 11, 12, 12, 0, 0);
+    expect(relativeTime(now - 3 * 60_000, now, "en")).toBe("3 minutes ago");
+    expect(relativeTime(now - 3 * 60_000, now, "ja")).toBe("3 分前");
+    expect(relativeTime(now - 24 * 3600_000, now, "en")).toBe("yesterday");
+    expect(relativeTime(now - 2_000, now, "en")).toBe("2 seconds ago");
+    expect(absoluteTime(now, "en")).toMatch(/2026/);
   });
 });

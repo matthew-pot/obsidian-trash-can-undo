@@ -4,7 +4,7 @@
 
 Obsidian에서 삭제한 파일과 폴더를 **Ctrl+Z**(Mac은 **Cmd+Z**)로 되돌리거나, 상태 표시줄의 휴지통에서 복원할 수 있습니다.
 
-> 상태: 0.1.0. 변경 사항은 [CHANGELOG.md](CHANGELOG.md)(영어)를 참고하세요.
+> 상태: 0.1.1. 변경 사항은 [CHANGELOG.md](CHANGELOG.md)(영어)를 참고하세요.
 
 ## 기능
 
