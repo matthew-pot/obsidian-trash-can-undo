@@ -6,8 +6,8 @@
 // 差し替えた項目は、削除を戻せる場面では復元を、それ以外では元と同じ OS の取り消し（webContents.undo）を行う。
 //
 // Obsidian はウィンドウが前面に来たとき、開いているファイルが変わったとき（少し遅れて）、ショートカットを変えたときなどに
-// 自分のメニューを設定し直す。そこで、削除を取り消せる間だけ短い間隔でメニューを確かめ、外れていたら差し替え直す
-// （check()）。それ以外の間は何もしない。
+// 自分のメニューを設定し直す。そこで sync() を短い間隔で呼んでもらい、削除を取り消せる間は差し替えを保ち、
+// 取り消せるものが無くなったら Obsidian のメニューに戻す。
 
 interface ElectronMenuItem {
   label: string;
@@ -28,9 +28,10 @@ interface ClickEvent {
   triggeredByAccelerator?: boolean;
 }
 interface Remote {
+  webContents: { getFocusedWebContents(): ElectronWebContents | null };
   Menu: { new (): ElectronMenu; getApplicationMenu(): ElectronMenu | null; setApplicationMenu(menu: ElectronMenu | null): void };
   MenuItem: new (options: Record<string, unknown>) => ElectronMenuItem;
-  getCurrentWindow(): ElectronWindow & { isFocused(): boolean };
+  getCurrentWindow(): ElectronWindow;
 }
 
 export interface MenuUndoHandler {
@@ -43,11 +44,10 @@ export class MenuUndo {
   /** 差し替える前のメニュー（後片付けで戻す）と、差し替えたメニュー。 */
   private original: ElectronMenu | null = null;
   private patched: ElectronMenu | null = null;
-  private timer = 0;
 
   constructor(private readonly handler: MenuUndoHandler) {}
 
-  /** 使えない環境（モバイル・Windows・Linux・API の変化）では何もしない。 */
+  /** 使えない環境（モバイル・Windows・Linux・API の変化）では false を返し、何もしない。 */
   start(): boolean {
     // Electron は Obsidian が実行時に渡す（デスクトップのみ）。import では読めないので window.require を使う
     const req = (window as unknown as { require?: (id: string) => unknown }).require;
@@ -57,43 +57,26 @@ export class MenuUndo {
     } catch {
       this.remote = null;
     }
-    if (!this.remote) return false;
-    this.schedule();
-    return true;
+    return this.remote !== null;
   }
 
-  /** ウィンドウが前面に来たときなどに呼ぶ。Obsidian が自分のメニューを設定し終えてから差し替える。 */
-  schedule(): void {
-    window.clearTimeout(this.timer);
-    this.timer = window.setTimeout(() => this.apply(), 50);
-  }
-
-  /** 定期的に呼ぶ。差し替えが外れていたら直す（このウィンドウが前面で、まだ差し替えていないときだけ）。 */
-  check(): void {
-    this.apply();
-  }
-
-  stop(): void {
-    window.clearTimeout(this.timer);
+  /**
+   * 短い間隔で呼ぶ。needed（メニューから戻せる削除がある）なら差し替えを保ち、そうでなければ元に戻す。
+   * メニューバーは全ウィンドウ共通なので、このウィンドウが前面のときだけ触る。
+   */
+  sync(needed: boolean, hasFocus: boolean): void {
     const remote = this.remote;
-    if (remote && this.original && this.patched && remote.Menu.getApplicationMenu() === this.patched) {
-      try {
-        remote.Menu.setApplicationMenu(this.original);
-      } catch (e) {
-        console.error("Trash Can Undo: could not restore the menu", e);
-      }
-    }
-    this.original = this.patched = null;
-  }
-
-  private apply(): void {
-    const remote = this.remote;
-    if (!remote) return;
+    if (!remote || !hasFocus) return;
     try {
-      // メニューバーは全ウィンドウ共通。このウィンドウが前面のときのメニューだけを差し替える
-      if (!remote.getCurrentWindow().isFocused()) return;
       const current = remote.Menu.getApplicationMenu();
-      if (!current || current === this.patched) return;
+      if (!current) return;
+      if (current === this.patched) {
+        if (!needed) this.unpatch(remote);
+        return;
+      }
+      // Obsidian がメニューを設定し直した（差し替えは外れている）
+      this.original = this.patched = null;
+      if (!needed) return;
       const patched = this.patch(remote, current);
       if (!patched) return;
       this.original = current;
@@ -102,6 +85,21 @@ export class MenuUndo {
     } catch (e) {
       console.error("Trash Can Undo: could not update the menu", e);
     }
+  }
+
+  stop(): void {
+    const remote = this.remote;
+    try {
+      if (remote && this.patched && remote.Menu.getApplicationMenu() === this.patched) this.unpatch(remote);
+    } catch (e) {
+      console.error("Trash Can Undo: could not restore the menu", e);
+    }
+    this.original = this.patched = null;
+  }
+
+  private unpatch(remote: Remote): void {
+    if (this.original) remote.Menu.setApplicationMenu(this.original);
+    this.original = this.patched = null;
   }
 
   /** 編集メニューの role: "undo" を差し替えたメニューを作る。見つからなければ null。 */
@@ -120,8 +118,10 @@ export class MenuUndo {
       click: (_item: unknown, win: ElectronWindow | undefined, event: ClickEvent | undefined) => {
         const byShortcut = event?.triggeredByAccelerator === true;
         if (this.handler.onMenuUndo(byShortcut)) return;
-        // 元の「取り消す」と同じ動き（入力欄やエディタの取り消し）
-        (win ?? remote.getCurrentWindow()).webContents.undo();
+        // 元の「取り消す」と同じ動き（入力欄やエディタの取り消し）。フォーカスのある中身に送る：
+        // ウィンドウ自身とは限らない（Web ビューアで開いたページの入力欄など）
+        const target = remote.webContents.getFocusedWebContents() ?? (win ?? remote.getCurrentWindow()).webContents;
+        target.undo();
       },
     });
     const submenu = new remote.Menu();

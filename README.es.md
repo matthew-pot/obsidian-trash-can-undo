@@ -4,7 +4,7 @@
 
 Deshaz la eliminación de archivos y carpetas en Obsidian con **Ctrl+Z** (**Cmd+Z** en Mac), o restáuralos desde una papelera en la barra de estado.
 
-> Estado: 0.1.1. Consulta los cambios en [CHANGELOG.md](CHANGELOG.md) (en inglés).
+> Estado: 0.1.2. Consulta los cambios en [CHANGELOG.md](CHANGELOG.md) (en inglés).
 
 ## Qué hace
 

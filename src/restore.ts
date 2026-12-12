@@ -20,8 +20,7 @@ export async function restoreEntries(app: App, store: TrashStore, entries: Stash
 
   for (const entry of ordered) {
     try {
-      const exists = (p: string) => app.vault.getAbstractFileByPath(normalizePath(p)) !== null;
-      const root = freePath(entry.root, entry.folder, exists);
+      const root = await freeVaultPath(app, entry.root, entry.folder);
       for (const dir of ancestorsOf(root)) await ensureFolder(app, dir);
 
       for (const item of entry.items) {
@@ -44,6 +43,20 @@ export async function restoreEntries(app: App, store: TrashStore, entries: Stash
 
   await store.remove(done);
   return result;
+}
+
+/**
+ * 空いているパスを返す。保管庫の索引に加えてディスクも確かめる：大文字小文字を区別しない端末で
+ * 名前の大文字小文字だけが違うもの（Note.md と note.md）や、まだ索引に無いファイルとぶつからないようにする。
+ */
+async function freeVaultPath(app: App, path: string, isFolder: boolean): Promise<string> {
+  const fs = app.vault.adapter; // rules-allow: adapter（索引に無いファイルはここでしか確かめられない）
+  const taken = new Set<string>();
+  for (;;) {
+    const candidate = freePath(path, isFolder, (p) => taken.has(p) || app.vault.getAbstractFileByPath(normalizePath(p)) !== null);
+    if (!(await fs.exists(candidate))) return candidate;
+    taken.add(candidate);
+  }
 }
 
 async function ensureFolder(app: App, path: string): Promise<void> {

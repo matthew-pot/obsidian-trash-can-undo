@@ -1,4 +1,4 @@
-import { Notice, Platform, Plugin, getLanguage, normalizePath, setIcon, type DataAdapter } from "obsidian";
+import { FileView, Notice, Platform, Plugin, getLanguage, normalizePath, setIcon, type DataAdapter } from "obsidian";
 import { DeletionCapture, type CaptureEvent } from "./capture";
 import { Translator } from "./i18n";
 import { displayName } from "./paths";
@@ -27,7 +27,6 @@ export default class TrashCanUndoPlugin extends Plugin {
   private restoring = false;
   /** ページ側の Ctrl/Cmd+Z で削除を戻した時刻。 */
   private keyUndoAt = 0;
-  private menuUndo: MenuUndo | null = null;
 
   async onload(): Promise<void> {
     this.i18n = new Translator(getLanguage());
@@ -43,8 +42,13 @@ export default class TrashCanUndoPlugin extends Plugin {
 
     // 控えの読み込みと捕捉の開始。保管庫の索引ができてから行う。
     this.app.workspace.onLayoutReady(async () => {
-      await this.store.load();
-      await this.purge();
+      try {
+        await this.store.load();
+        await this.purge();
+      } catch (e) {
+        // 控えの一覧が読めなくても、これからの削除は捕捉する
+        console.error("Trash Can Undo: could not load the trash can", e);
+      }
       const capture = new DeletionCapture(this.app, this.store, () => ({ maxEntryBytes: this.settings.maxEntryMB * MB }), (e) =>
         this.onCapture(e),
       );
@@ -68,14 +72,9 @@ export default class TrashCanUndoPlugin extends Plugin {
     if (Platform.isMacOS && Platform.isDesktopApp) {
       const menu = new MenuUndo(this);
       if (menu.start()) {
-        this.menuUndo = menu;
         this.register(() => menu.stop());
-        // 削除を取り消せる間だけ、メニューの差し替えが外れていないか確かめる
-        this.registerInterval(
-          window.setInterval(() => {
-            if (this.menuUndoNeeded()) menu.check();
-          }, 250),
-        );
+        // 削除を取り消せる間だけメニューを差し替え、外れていたら直す。取り消せるものが無くなれば元に戻す
+        this.registerInterval(window.setInterval(() => menu.sync(this.menuUndoNeeded(), activeDocument.hasFocus()), 250));
       }
     }
     this.registerEvent(this.app.workspace.on("window-open", (win) => this.registerUndoKey(win.win)));
@@ -135,8 +134,10 @@ export default class TrashCanUndoPlugin extends Plugin {
   /** 今 Ctrl/Cmd+Z（またはメニューの「取り消す」）で削除を戻してよいか。戻さないなら理由。 */
   private decide(doc: Document): { declined: DeclineReason | null; focus: FocusKind } {
     const latest = this.store.entries[this.store.entries.length - 1];
-    const active = this.app.workspace.getActiveFile();
     const focus = classifyFocus(doc.activeElement, doc.body.querySelector(".modal-container") !== null);
+    // Obsidian 側で Ctrl/Cmd+Z の対象になるファイル：フォーカスのあるエディタか、前面のビュー（キャンバスなど）のもの。
+    // ファイル一覧などにいるときは対象が無いので、ほかのノートを編集していても削除を戻す
+    const active = focus === "editor" ? this.app.workspace.getActiveFile() : (this.app.workspace.getActiveViewOfType(FileView)?.file ?? null);
     const declined = undoDecision({
       focus,
       latestDeletedAt: latest ? latest.deletedAt : null,
@@ -164,12 +165,11 @@ export default class TrashCanUndoPlugin extends Plugin {
       },
       { capture: true },
     );
-    // macOS：Obsidian はウィンドウが前面に来るとメニューを設定し直すので、差し替え直す
-    this.registerDomEvent(win, "focus", () => this.menuUndo?.schedule());
   }
 
   /** メニューの「取り消す」で戻せる削除があるか（控えがあり、有効時間内）。 */
   private menuUndoNeeded(): boolean {
+    if (!this.settings.undoKey) return false;
     const latest = this.store.entries[this.store.entries.length - 1];
     if (!latest) return false;
     const minutes = this.settings.undoWindowMinutes;
@@ -180,7 +180,7 @@ export default class TrashCanUndoPlugin extends Plugin {
   onMenuUndo(byShortcut: boolean): boolean {
     // ショートカットはページ側（registerUndoKey）が先に受け取って判断済み。戻した直後なら二重にしない
     if (byShortcut) return Date.now() - this.keyUndoAt < 1000;
-    if (this.decide(activeDocument).declined) return false;
+    if (!this.settings.undoKey || this.decide(activeDocument).declined) return false;
     void this.undoLast();
     return true;
   }

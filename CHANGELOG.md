@@ -2,6 +2,22 @@
 
 All notable changes to Trash Can Undo. Versions follow the release tags on GitHub.
 
+## 0.1.2 — 2026-12-13
+
+### Fixed
+- Text typed just before deleting a note was lost on restore, because it had not been saved yet. Open notes are now saved before the copy is taken.
+- After editing a note, Ctrl/Cmd+Z in the file explorer did not restore a deletion. Only edits to the editor or view you are in now take priority.
+- In the trash can, the "delete forever" and "empty trash" buttons acted on a single click after their first use.
+- A restored file could collide with a file whose name differs only in letter case, or one Obsidian had not indexed yet.
+- Ctrl/Cmd+Z on Dvorak and similar layouts: the key that types Z is used, not the QWERTY position.
+- With "Undo deleting with Ctrl/Cmd+Z" turned off, **Edit › Undo** still restored deletions.
+- **Edit › Undo** now reaches the focused web page (for example in the web viewer) when there is nothing to restore.
+- Large files deleted together could be split into separate undo steps.
+- If the trash can list cannot be read at startup, new deletions are still kept.
+
+### Changed
+- The menu bar is only changed while a deletion can be undone, and is put back afterwards.
+
 ## 0.1.1 — 2026-12-13
 
 ### Changed

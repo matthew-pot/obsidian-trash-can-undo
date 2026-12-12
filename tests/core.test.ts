@@ -107,7 +107,10 @@ describe("undo key", () => {
     expect(isUndoKey(key({ ctrlKey: true }), true)).toBe(false);
     expect(isUndoKey(key({ ctrlKey: true }), false)).toBe(true);
     expect(isUndoKey(key({ metaKey: true, shiftKey: true }), true)).toBe(false);
-    expect(isUndoKey(key({ metaKey: true, key: "я" }), true)).toBe(true); // 英字以外の配列
+    expect(isUndoKey(key({ metaKey: true, key: "я" }), true)).toBe(true); // 英字以外の配列は位置で判断
+    expect(isUndoKey(key({ metaKey: true, key: ";", code: "KeyZ" }), true)).toBe(false); // Dvorak：Z の位置は「;」
+    expect(isUndoKey(key({ metaKey: true, key: "q", code: "KeyZ" }), true)).toBe(false); // 英字の別配列：Z の位置でも別の字
+    expect(isUndoKey(key({ metaKey: true, key: "z", code: "Slash" }), true)).toBe(true); // Dvorak の Z
     expect(isUndoKey(key({ metaKey: true, defaultPrevented: true }), true)).toBe(false);
   });
 

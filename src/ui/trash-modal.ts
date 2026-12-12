@@ -103,21 +103,24 @@ function confirmTwice(btn: HTMLElement, confirmLabel: string, run: () => Promise
   let timer = 0;
   const label = btn.getAttr("aria-label");
   const text = btn.childElementCount === 0 ? btn.getText() : null;
+  const disarm = () => {
+    window.clearTimeout(timer);
+    armed = false;
+    btn.removeClass("tcu-armed");
+    if (text !== null) btn.setText(text);
+    else if (label) btn.setAttr("aria-label", label);
+  };
   btn.addEventListener("click", () => {
     if (!armed) {
       armed = true;
       btn.addClass("tcu-armed");
       if (text !== null) btn.setText(confirmLabel);
       else btn.setAttr("aria-label", confirmLabel);
-      timer = window.setTimeout(() => {
-        armed = false;
-        btn.removeClass("tcu-armed");
-        if (text !== null) btn.setText(text);
-        else if (label) btn.setAttr("aria-label", label);
-      }, 3000);
+      timer = window.setTimeout(disarm, 3000);
       return;
     }
-    window.clearTimeout(timer);
+    // 実行したら元の表示に戻す（戻さないと、次の1回目のクリックで実行されてしまう）
+    disarm();
     void run();
   });
 }

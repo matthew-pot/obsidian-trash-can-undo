@@ -1,6 +1,6 @@
 {
   "name": "obsidian-trash-can-undo",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Undo deleting files and folders with Ctrl/Cmd+Z or Edit › Undo, or restore them from a trash can in the status bar.",
   "main": "main.js",
   "private": true,

@@ -11,12 +11,20 @@ export interface KeyLike {
   isComposing?: boolean;
 }
 
-/** Mac は Cmd+Z、それ以外は Ctrl+Z（Shift・Alt なし）。英字以外の配列でも効くよう code も見る。 */
+/**
+ * Mac は Cmd+Z、それ以外は Ctrl+Z（Shift・Alt なし）。
+ * 押されたキーの文字で判断する（Dvorak などでは Z の位置が違う）。
+ * ラテン文字以外の配列（キリル文字など）のときだけ、キーの位置（code）で判断する。
+ */
 export function isUndoKey(e: KeyLike, isMac: boolean): boolean {
   if (e.defaultPrevented || e.isComposing) return false;
   if (e.shiftKey || e.altKey) return false;
   if (isMac ? !e.metaKey || e.ctrlKey : !e.ctrlKey || e.metaKey) return false;
-  return e.key.toLowerCase() === "z" || e.code === "KeyZ";
+  const key = e.key.toLowerCase();
+  if (key === "z") return true;
+  // ASCII の文字や記号が出る配列（Dvorak では Z の位置が「;」）は、位置では判断しない
+  const nonLatin = key.length === 1 && key.charCodeAt(0) > 0x7f;
+  return nonLatin && e.code === "KeyZ";
 }
 
 export type FocusKind =
@@ -33,7 +41,10 @@ export interface UndoContext {
   focus: FocusKind;
   /** 一番新しい控えの削除時刻。控えが無ければ null。 */
   latestDeletedAt: number | null;
-  /** 開いているファイルが最後に編集された時刻（エディタの変更・保存）。無ければ null。 */
+  /**
+   * Ctrl/Cmd+Z が Obsidian 側で取り消しになる対象（フォーカスのあるエディタや、前面のキャンバスなど）が
+   * 最後に編集された時刻。対象が無い（ファイル一覧にいるなど）か、編集されていなければ null。
+   */
   activeEditedAt: number | null;
   now: number;
   /** この分数より前の削除は Ctrl/Cmd+Z では戻さない。0 なら無期限。 */

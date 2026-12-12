@@ -5,7 +5,7 @@
 // 削除も、最後はすべて adapter の trashSystem・trashLocal・remove・rmdir のどれかに行き着く。
 
 import { around } from "monkey-around";
-import { FileView, TFile, TFolder, type App, type DataAdapter, type TAbstractFile } from "obsidian";
+import { FileView, TextFileView, TFile, TFolder, type App, type DataAdapter, type TAbstractFile } from "obsidian";
 import { newId, type StashEntry, type StashItem, type TrashStore } from "./store";
 
 const METHODS = ["trashSystem", "trashLocal", "remove", "rmdir"] as const;
@@ -95,6 +95,8 @@ export class DeletionCapture {
       return result;
     } finally {
       this.busy.delete(target.path);
+      // 大きなファイルを続けて削除しても1組になるよう、間隔は前の削除が終わった時刻から数える
+      this.lastAt = Date.now();
     }
   }
 
@@ -106,6 +108,25 @@ export class DeletionCapture {
 
     const limit = this.options().maxEntryBytes;
     const all = collect(target);
+    const paths = new Set(all.map((f) => f.path));
+
+    // エディタで開いていて、まだ保存されていない編集を先に書き出す（書き出さないと、直前の入力が控えに入らない）
+    const opened: string[] = [];
+    const unsaved: TextFileView[] = [];
+    this.app.workspace.iterateAllLeaves((leaf) => {
+      const file = leaf.view instanceof FileView ? leaf.view.file : null;
+      if (!file || !paths.has(file.path)) return;
+      if (!opened.includes(file.path)) opened.push(file.path);
+      if (leaf.view instanceof TextFileView) unsaved.push(leaf.view);
+    });
+    for (const view of unsaved) {
+      try {
+        await view.save();
+      } catch (e) {
+        console.error("Trash Can Undo: could not save before deleting", e);
+      }
+    }
+
     const total = all.reduce((s, f) => s + (f instanceof TFile ? f.stat.size : 0), 0);
     if (limit > 0 && total > limit) throw new TooLarge(`${total} bytes`);
 
@@ -129,17 +150,11 @@ export class DeletionCapture {
       throw e;
     }
 
-    const paths = new Set(all.map((f) => f.path));
-    const opened: string[] = [];
-    this.app.workspace.iterateAllLeaves((leaf) => {
-      const file = leaf.view instanceof FileView ? leaf.view.file : null;
-      if (file && paths.has(file.path) && !opened.includes(file.path)) opened.push(file.path);
-    });
-
     return {
       id,
       batch,
-      deletedAt: now,
+      // 上の書き出し（保存）よりあとの時刻にする：「削除のあとに編集したか」の判断で、この保存を編集と見なさないため
+      deletedAt: Date.now(),
       root: target.path,
       folder: target instanceof TFolder,
       items,

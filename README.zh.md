@@ -4,7 +4,7 @@
 
 在 Obsidian 中用 **Ctrl+Z**（Mac 上为 **Cmd+Z**）撤销删除的文件和文件夹，也可以从状态栏的回收站恢复。
 
-> 状态：0.1.1。更新内容见 [CHANGELOG.md](CHANGELOG.md)（英文）。
+> 状态：0.1.2。更新内容见 [CHANGELOG.md](CHANGELOG.md)（英文）。
 
 ## 功能
 
