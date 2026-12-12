@@ -2,8 +2,6 @@
 
 # Trash Can Undo
 
-Desfaça a exclusão de arquivos e pastas no Obsidian com **Ctrl+Z** (**Cmd+Z** no Mac) ou restaure-os a partir de uma lixeira na barra de status.
-
 > Status: 0.1.3. Veja as mudanças em [CHANGELOG.md](CHANGELOG.md) (em inglês).
 
 ## O que faz

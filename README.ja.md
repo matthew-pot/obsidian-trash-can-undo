@@ -2,8 +2,6 @@
 
 # Trash Can Undo
 
-Obsidian で削除したファイルやフォルダを **Ctrl+Z**（Mac は **Cmd+Z**）で元に戻せるようにし、ステータスバーのゴミ箱からも戻せるようにするプラグインです。
-
 > 状態：0.1.3。変更点は [CHANGELOG.ja.md](CHANGELOG.ja.md) を参照してください。
 
 ## できること
