@@ -2,7 +2,7 @@
 
 All notable changes to Trash Can Undo. Versions follow the release tags on GitHub.
 
-## 0.1.0 — Unreleased
+## 0.1.0 — 2026-12-12
 
 ### Added
 - A copy of every file or folder is kept just before it is deleted, whatever the *Deleted files* setting is.
