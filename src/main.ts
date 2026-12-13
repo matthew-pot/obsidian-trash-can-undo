@@ -5,6 +5,7 @@ import { displayName } from "./paths";
 import { restoreEntries } from "./restore";
 import { defaultSettings, mergeSettings, TrashCanUndoSettingTab, type Settings } from "./settings";
 import { TrashStore, type BlobIO, type StashEntry } from "./store";
+import { TextDeletionCapture } from "./text-capture";
 import { TrashModal } from "./ui/trash-modal";
 import { MenuUndo } from "./menu-undo";
 import { classifyFocus, isUndoKey, undoDecision, type DeclineReason, type FocusKind } from "./undo-key";
@@ -53,6 +54,13 @@ export default class TrashCanUndoPlugin extends Plugin {
         this.onCapture(e),
       );
       this.register(capture.install());
+      const textCapture = new TextDeletionCapture(
+        this.app,
+        this.store,
+        () => ({ enabled: this.settings.keepText, minChars: this.settings.minTextChars, maxBytes: this.settings.maxEntryMB * MB }),
+        () => void this.purge(),
+      );
+      this.register(textCapture.install());
       this.registerInterval(window.setInterval(() => void this.purge(), 60 * 60 * 1000));
     });
 
@@ -61,6 +69,8 @@ export default class TrashCanUndoPlugin extends Plugin {
         if (info.file) this.editedAt.set(info.file.path, Date.now());
       }),
     );
+    // 文章の控えは、ノートの名前が変わっても同じノートに戻す
+    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.store?.renamed(oldPath, file.path)));
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
         // 自分で戻したファイルの書き込みは編集に数えない
@@ -119,7 +129,9 @@ export default class TrashCanUndoPlugin extends Plugin {
     }
     const ok = result.restored;
     const first = ok[0];
-    if (first) {
+    if (ok.length === 1 && first?.text) {
+      new Notice(t(`notice.text.${first.text}`, { name: displayName(first.path) }));
+    } else if (first) {
       new Notice(ok.length === 1 ? t("notice.restored", { name: displayName(first.path) }) : t("notice.restoredMany", { count: ok.length }));
     }
     if (this.settings.reopen) {
@@ -133,7 +145,9 @@ export default class TrashCanUndoPlugin extends Plugin {
 
   /** 今 Ctrl/Cmd+Z（またはメニューの「取り消す」）で削除を戻してよいか。戻さないなら理由。 */
   private decide(doc: Document): { declined: DeclineReason | null; focus: FocusKind } {
-    const latest = this.store.entries[this.store.entries.length - 1];
+    // ノートの中の文章は対象にしない（エディタ自身の取り消しに任せ、戻すのはゴミ箱から）
+    const deletions = this.store.deletions;
+    const latest = deletions[deletions.length - 1];
     const focus = classifyFocus(doc.activeElement, doc.body.querySelector(".modal-container") !== null);
     // Obsidian 側で Ctrl/Cmd+Z の対象になるファイル：フォーカスのあるエディタか、前面のビュー（キャンバスなど）のもの。
     // ファイル一覧などにいるときは対象が無いので、ほかのノートを編集していても削除を戻す
@@ -170,7 +184,8 @@ export default class TrashCanUndoPlugin extends Plugin {
   /** メニューの「取り消す」で戻せる削除があるか（控えがあり、有効時間内）。 */
   private menuUndoNeeded(): boolean {
     if (!this.settings.undoKey) return false;
-    const latest = this.store.entries[this.store.entries.length - 1];
+    const deletions = this.store.deletions;
+    const latest = deletions[deletions.length - 1];
     if (!latest) return false;
     const minutes = this.settings.undoWindowMinutes;
     return minutes <= 0 || Date.now() - latest.deletedAt <= minutes * 60_000;

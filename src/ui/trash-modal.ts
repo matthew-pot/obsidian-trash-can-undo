@@ -1,6 +1,6 @@
 // ゴミ箱の一覧。新しい順に並べ、1件ずつ「元に戻す」「完全に削除」ができる。
 
-import { Modal, setIcon, setTooltip, type App } from "obsidian";
+import { Modal, Notice, setIcon, setTooltip, type App } from "obsidian";
 import { displayName, parentOf, formatSize } from "../paths";
 import { absoluteTime, relativeTime } from "../time";
 import type { StashEntry } from "../store";
@@ -56,7 +56,8 @@ export class TrashModal extends Modal {
 
   private visible(): StashEntry[] {
     const list = [...this.plugin.store.entries].reverse();
-    return this.filter ? list.filter((e) => e.root.toLowerCase().includes(this.filter)) : list;
+    if (!this.filter) return list;
+    return list.filter((e) => e.root.toLowerCase().includes(this.filter) || (e.text?.content.toLowerCase().includes(this.filter) ?? false));
   }
 
   private render(): void {
@@ -72,12 +73,17 @@ export class TrashModal extends Modal {
     }
     for (const e of entries) {
       const row = this.listEl.createDiv({ cls: "tcu-row" });
-      setIcon(row.createDiv({ cls: "tcu-icon" }), e.folder ? "folder" : "file");
+      setIcon(row.createDiv({ cls: "tcu-icon" }), e.text ? "text-quote" : e.folder ? "folder" : "file");
 
       const info = row.createDiv({ cls: "tcu-info" });
       info.createDiv({ cls: "tcu-name", text: displayName(e.root) });
+      if (e.text) {
+        const preview = info.createDiv({ cls: "tcu-preview", text: e.text.content.trim().replace(/\s+/g, " ").slice(0, 300) });
+        setTooltip(preview, e.text.content.trim().slice(0, 1000));
+      }
       const files = e.items.filter((i) => !i.folder).length;
       const meta = [
+        ...(e.text ? [t("modal.text")] : []),
         parentOf(e.root) || t("modal.inRoot"),
         ...(e.folder ? [t("modal.folderFiles", { count: files })] : []),
         formatSize(e.size),
@@ -86,6 +92,17 @@ export class TrashModal extends Modal {
       const metaEl = info.createDiv({ cls: "tcu-meta", text: meta.join(" · ") });
       setTooltip(metaEl, absoluteTime(e.deletedAt, this.plugin.i18n.locale));
 
+      const text = e.text;
+      if (text) {
+        const copy = row.createEl("button", { cls: "clickable-icon tcu-copy", attr: { "aria-label": t("modal.copy") } });
+        setIcon(copy, "copy");
+        copy.addEventListener("click", () => {
+          navigator.clipboard.writeText(text.content).then(
+            () => new Notice(t("notice.copied")),
+            (err: unknown) => console.error("Trash Can Undo: could not copy", err),
+          );
+        });
+      }
       const restore = row.createEl("button", { cls: "tcu-restore", text: t("modal.restore") });
       restore.addEventListener("click", () => {
         void this.plugin.restore([e]);

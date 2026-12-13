@@ -3,7 +3,10 @@
 // 構成：
 //   index.json … 控えの一覧（StashEntry[]）
 //   blobs/<id>  … ファイル1つ分の中身
+// ノートの中で削除された文章（text を持つ控え）は、中身を一覧に直接持つ（保存のたびに照らし合わせるため）。
 // 一覧と中身は同じ場所に置く（片方だけが別の端末に同期されて食い違うことがないように）。
+
+import type { RemovedText } from "./text-diff";
 
 export interface StashItem {
   /** 削除されたときのパス。 */
@@ -30,6 +33,8 @@ export interface StashEntry {
   size: number;
   /** 削除されたときにタブで開いていたファイルのパス。 */
   opened: string[];
+  /** ノートの中で削除された文章の控え。このとき root はそのノートのパスで、items は空。 */
+  text?: RemovedText;
 }
 
 export interface BlobIO {
@@ -89,10 +94,36 @@ export class TrashStore {
     this.emit();
   }
 
-  /** 一番新しい batch の控え（無ければ空）。 */
+  /** ファイルとフォルダの削除の控え（ノートの中の文章を除く）。古い順。 */
+  get deletions(): StashEntry[] {
+    return this.list.filter((e) => !e.text);
+  }
+
+  /** 一番新しい batch の、ファイルとフォルダの削除の控え（無ければ空）。 */
   latestBatch(): StashEntry[] {
-    const last = this.list[this.list.length - 1];
-    return last ? this.list.filter((e) => e.batch === last.batch) : [];
+    const deletions = this.deletions;
+    const last = deletions[deletions.length - 1];
+    return last ? deletions.filter((e) => e.batch === last.batch) : [];
+  }
+
+  /** そのノートから削除された文章の控え。 */
+  textsOf(path: string): StashEntry[] {
+    return this.list.filter((e) => e.text && e.root === path);
+  }
+
+  /** ノートやフォルダの名前が変わったら、文章の控えの行き先も付け替える。 */
+  async renamed(oldPath: string, newPath: string): Promise<void> {
+    let changed = false;
+    for (const e of this.list) {
+      if (!e.text) continue;
+      if (e.root === oldPath || e.root.startsWith(oldPath + "/")) {
+        e.root = newPath + e.root.slice(oldPath.length);
+        changed = true;
+      }
+    }
+    if (!changed) return;
+    await this.save();
+    this.emit();
   }
 
   get(id: string): StashEntry | undefined {

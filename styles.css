@@ -107,6 +107,14 @@
   white-space: nowrap;
 }
 
+.tcu-preview {
+  color: var(--text-normal);
+  font-size: var(--font-ui-small);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .tcu-armed {
   color: var(--text-error);
 }

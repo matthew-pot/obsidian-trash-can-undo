@@ -1,12 +1,17 @@
 // 控えからの復元。元の場所に戻し、同じ名前のものが既にあれば「名前 1.md」のように番号を付ける。
+// ノートの中で削除された文章は、そのノートの元の位置（前後の文章で探す）に差し戻す。
 
-import { TFile, normalizePath, type App } from "obsidian";
+import { TFile, TextFileView, normalizePath, type App } from "obsidian";
 import { ancestorsOf, freePath, remap } from "./paths";
 import type { StashEntry, TrashStore } from "./store";
+import { putBack, type Placement } from "./text-diff";
+
+/** 文章の戻し方。created：ノートが無くなっていたので、その文章だけのノートを作った。 */
+export type TextPlacement = Placement | "created";
 
 export interface RestoreResult {
-  /** 戻した先のパス（番号が付いたときは付いた方）。 */
-  restored: { entry: StashEntry; path: string }[];
+  /** 戻した先のパス（番号が付いたときは付いた方）。文章なら、戻したノートと戻し方。 */
+  restored: { entry: StashEntry; path: string; text?: TextPlacement }[];
   failed: { entry: StashEntry; error: string }[];
   /** 削除されたときにタブで開いていて、戻したファイル。 */
   reopen: TFile[];
@@ -20,6 +25,11 @@ export async function restoreEntries(app: App, store: TrashStore, entries: Stash
 
   for (const entry of ordered) {
     try {
+      if (entry.text) {
+        result.restored.push({ entry, path: entry.root, text: await restoreText(app, entry) });
+        done.push(entry.id);
+        continue;
+      }
       const root = await freeVaultPath(app, entry.root, entry.folder);
       for (const dir of ancestorsOf(root)) await ensureFolder(app, dir);
 
@@ -43,6 +53,30 @@ export async function restoreEntries(app: App, store: TrashStore, entries: Stash
 
   await store.remove(done);
   return result;
+}
+
+async function restoreText(app: App, entry: StashEntry): Promise<TextPlacement> {
+  const removed = entry.text!;
+  const file = app.vault.getAbstractFileByPath(entry.root);
+  if (!(file instanceof TFile)) {
+    const path = await freeVaultPath(app, entry.root, false);
+    for (const dir of ancestorsOf(path)) await ensureFolder(app, dir);
+    await app.vault.create(path, removed.content);
+    return "created";
+  }
+  // エディタで開いていて、まだ保存されていない編集を先に書き出す（書き出さないと、差し戻しと食い違う）
+  const views: TextFileView[] = [];
+  app.workspace.iterateAllLeaves((leaf) => {
+    if (leaf.view instanceof TextFileView && leaf.view.file === file) views.push(leaf.view);
+  });
+  for (const view of views) await view.save();
+  let placement: Placement = "already";
+  await app.vault.process(file, (current) => {
+    const out = putBack(current, removed);
+    placement = out.placement;
+    return out.content;
+  });
+  return placement;
 }
 
 /**

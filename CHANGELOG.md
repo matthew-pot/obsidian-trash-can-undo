@@ -2,6 +2,13 @@
 
 All notable changes to Trash Can Undo. Versions follow the release tags on GitHub.
 
+## 0.2.0 — 2026-12-14
+
+### Added
+- Text deleted from a note (30 characters or more by default) is kept in the trash can. Restoring it puts it back where it was in the note, even after the note's own undo history is gone. Ctrl/Cmd+Z is not affected, and text that comes back by undoing or pasting leaves the trash can by itself.
+- Settings to turn this off and to change the shortest text to keep.
+- A copy button for kept text in the trash can, and filtering by its content.
+
 ## 0.1.3 — 2026-12-13
 
 ### Changed
