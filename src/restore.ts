@@ -1,33 +1,43 @@
 // 控えからの復元。元の場所に戻し、同じ名前のものが既にあれば「名前 1.md」のように番号を付ける。
-// ノートの中で削除された文章は、そのノートの元の位置（前後の文章で探す）に差し戻す。
+// ノートの編集は、変更されたところを前後の文章で探して、変更する前に戻す。
 
 import { TFile, TextFileView, normalizePath, type App } from "obsidian";
 import { ancestorsOf, freePath, remap } from "./paths";
 import type { StashEntry, TrashStore } from "./store";
-import { putBack, type Placement } from "./text-diff";
+import { isPassage, revertEdit, type EditHunk, type RevertResult } from "./text-diff";
 
-/** 文章の戻し方。created：ノートが無くなっていたので、その文章だけのノートを作った。 */
-export type TextPlacement = Placement | "created";
+/** 編集の取り消しの結果。created：ノートが無くなっていたので、削除された文章だけのノートを作った。noNote：ノートが無い。 */
+export type EditResult = RevertResult | "created" | "noNote";
 
 export interface RestoreResult {
-  /** 戻した先のパス（番号が付いたときは付いた方）。文章なら、戻したノートと戻し方。 */
-  restored: { entry: StashEntry; path: string; text?: TextPlacement }[];
+  /** 戻した先のパス（番号が付いたときは付いた方）。 */
+  restored: { entry: StashEntry; path: string }[];
+  /** 編集を取り消したノートと、その結果。 */
+  edits: { entry: StashEntry; path: string; result: EditResult }[];
   failed: { entry: StashEntry; error: string }[];
   /** 削除されたときにタブで開いていて、戻したファイル。 */
   reopen: TFile[];
 }
 
-export async function restoreEntries(app: App, store: TrashStore, entries: StashEntry[]): Promise<RestoreResult> {
-  const result: RestoreResult = { restored: [], failed: [], reopen: [] };
+/** seal：そのノートの次の変更を、これまでの編集の控えとまとめないようにする（取り消しも1件の編集として控え、取り消せるように）。 */
+export async function restoreEntries(
+  app: App,
+  store: TrashStore,
+  entries: StashEntry[],
+  seal: (path: string) => void,
+): Promise<RestoreResult> {
+  const result: RestoreResult = { restored: [], edits: [], failed: [], reopen: [] };
   const done: string[] = [];
   // フォルダを先に（浅いものから）戻すと、その中にあったファイルが元のフォルダに収まる
   const ordered = [...entries].sort((a, b) => depth(a.root) - depth(b.root) || a.deletedAt - b.deletedAt);
 
   for (const entry of ordered) {
     try {
-      if (entry.text) {
-        result.restored.push({ entry, path: entry.root, text: await restoreText(app, entry) });
-        done.push(entry.id);
+      if (entry.edit) {
+        const edit = await undoEdit(app, entry.root, entry.edit, seal);
+        result.edits.push({ entry, ...edit });
+        // 取り消せなかった編集の控えは残す（文章をコピーできるように）
+        if (edit.result !== "changed" && edit.result !== "noNote") done.push(entry.id);
         continue;
       }
       const root = await freeVaultPath(app, entry.root, entry.folder);
@@ -55,28 +65,31 @@ export async function restoreEntries(app: App, store: TrashStore, entries: Stash
   return result;
 }
 
-async function restoreText(app: App, entry: StashEntry): Promise<TextPlacement> {
-  const removed = entry.text!;
-  const file = app.vault.getAbstractFileByPath(entry.root);
+async function undoEdit(app: App, root: string, edit: EditHunk[], seal: (path: string) => void): Promise<{ path: string; result: EditResult }> {
+  const file = app.vault.getAbstractFileByPath(root);
   if (!(file instanceof TFile)) {
-    const path = await freeVaultPath(app, entry.root, false);
+    const only = edit.length === 1 ? edit[0]! : null;
+    if (!only || only.inserted !== "" || !isPassage(only.removed)) return { path: root, result: "noNote" };
+    const path = await freeVaultPath(app, root, false);
     for (const dir of ancestorsOf(path)) await ensureFolder(app, dir);
-    await app.vault.create(path, removed.content);
-    return "created";
+    await app.vault.create(path, only.removed);
+    return { path, result: "created" };
   }
-  // エディタで開いていて、まだ保存されていない編集を先に書き出す（書き出さないと、差し戻しと食い違う）
+  // エディタで開いていて、まだ保存されていない編集を先に書き出す（書き出さないと、取り消しと食い違う）
   const views: TextFileView[] = [];
   app.workspace.iterateAllLeaves((leaf) => {
     if (leaf.view instanceof TextFileView && leaf.view.file === file) views.push(leaf.view);
   });
   for (const view of views) await view.save();
-  let placement: Placement = "already";
+  let result: RevertResult = "changed";
+  seal(root);
   await app.vault.process(file, (current) => {
-    const out = putBack(current, removed);
-    placement = out.placement;
+    const out = revertEdit(current, edit);
+    result = out.result;
     return out.content;
   });
-  return placement;
+  seal(root);
+  return { path: root, result };
 }
 
 /**

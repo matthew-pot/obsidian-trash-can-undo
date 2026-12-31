@@ -115,6 +115,25 @@
   white-space: nowrap;
 }
 
+.tcu-near {
+  color: var(--text-muted);
+}
+
+.tcu-removed {
+  color: var(--text-error);
+  text-decoration: line-through;
+}
+
+.tcu-inserted {
+  color: var(--text-success);
+  text-decoration: underline;
+}
+
+.tcu-more {
+  display: block;
+  margin: var(--size-4-3) auto;
+}
+
 .tcu-armed {
   color: var(--text-error);
 }

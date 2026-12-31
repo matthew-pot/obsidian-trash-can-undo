@@ -2,6 +2,26 @@
 
 All notable changes to Trash Can Undo. Versions follow the release tags on GitHub.
 
+## 0.3.0 — 2026-12-31
+
+### Added
+- Every edit to a note can be undone from the trash can, not only deletions of 30 characters or more: anything you add, delete or rewrite, however short. Continuous typing is kept as one edit, and undoing an edit can itself be undone.
+- Text that other plugins append to a note is kept too.
+- The trash can shows what was deleted and added, and can show only files and folders or only edits.
+
+### Changed
+- If the edited part has changed since, the note is left alone and the copy stays in the trash can.
+- The number in the status bar counts deleted files and folders only.
+- "Restore all" is now "Restore all files" and leaves edits alone.
+
+### Removed
+- The setting for the shortest text to keep.
+
+### Fixed
+- When a note was written twice at almost the same moment, for example by two plugins, one of the changes could be lost. This happened in 0.2.0 with "Keep text deleted from notes" on.
+- Restoring something far down the trash can no longer jumps back to the top of the list.
+- The trash can closes when the plugin is turned off, and no longer opens twice.
+
 ## 0.2.0 — 2026-12-14
 
 ### Added

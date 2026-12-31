@@ -36,6 +36,9 @@ function memoryIO() {
   const io: BlobIO = {
     readIndex: async () => index,
     writeIndex: async (t) => void (index = t),
+    readEdits: async () => null,
+    writeEdits: async () => undefined,
+    appendEdits: async () => undefined,
     readBlob: async (n) => blobs.get(n)!,
     writeBlob: async (n, d) => void blobs.set(n, d),
     removeBlob: async (n) => void blobs.delete(n),

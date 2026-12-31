@@ -9,8 +9,8 @@ export interface Settings {
   undoWindowMinutes: number;
   noticeOnDelete: boolean;
   reopen: boolean;
+  /** ノートの編集を控えるか（名前は、削除された文章だけを控えていた 0.2.0 の設定を引き継ぐため）。 */
   keepText: boolean;
-  minTextChars: number;
   statusBar: boolean;
   ribbon: boolean;
   keepDays: number;
@@ -26,7 +26,6 @@ export function defaultSettings(): Settings {
     noticeOnDelete: true,
     reopen: true,
     keepText: true,
-    minTextChars: 30,
     statusBar: true,
     ribbon: Platform.isMobile,
     keepDays: 30,
@@ -97,7 +96,7 @@ export class TrashCanUndoSettingTab extends PluginSettingTab {
       this.plugin.saveSettings().catch((e: unknown) => console.error("Trash Can Undo: could not save settings", e));
     };
     type BoolKey = "undoKey" | "undoInEditor" | "noticeOnDelete" | "reopen" | "keepText" | "statusBar" | "ribbon";
-    type NumKey = "undoWindowMinutes" | "minTextChars" | "keepDays" | "maxEntryMB" | "maxTotalMB";
+    type NumKey = "undoWindowMinutes" | "keepDays" | "maxEntryMB" | "maxTotalMB";
     const toggle = (key: BoolKey, name: MessageKey, desc?: MessageKey): Row => ({
       name: t(name),
       desc: desc ? t(desc) : undefined,
@@ -141,10 +140,7 @@ export class TrashCanUndoSettingTab extends PluginSettingTab {
       },
       {
         heading: t("settings.text"),
-        rows: [
-          toggle("keepText", "settings.keepText.name", "settings.keepText.desc"),
-          number("minTextChars", "settings.minText.name", "settings.minText.desc"),
-        ],
+        rows: [toggle("keepText", "settings.keepText.name", "settings.keepText.desc")],
       },
       {
         heading: t("settings.display"),

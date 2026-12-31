@@ -5,7 +5,7 @@ import { displayName } from "./paths";
 import { restoreEntries } from "./restore";
 import { defaultSettings, mergeSettings, TrashCanUndoSettingTab, type Settings } from "./settings";
 import { TrashStore, type BlobIO, type StashEntry } from "./store";
-import { TextDeletionCapture } from "./text-capture";
+import { EditCapture } from "./text-capture";
 import { TrashModal } from "./ui/trash-modal";
 import { MenuUndo } from "./menu-undo";
 import { classifyFocus, isUndoKey, undoDecision, type DeclineReason, type FocusKind } from "./undo-key";
@@ -26,6 +26,8 @@ export default class TrashCanUndoPlugin extends Plugin {
   private pendingNotice: StashEntry[] = [];
   private noticeTimer = 0;
   private restoring = false;
+  private modal: TrashModal | null = null;
+  private editCapture: EditCapture | null = null;
   /** ページ側の Ctrl/Cmd+Z で削除を戻した時刻。 */
   private keyUndoAt = 0;
 
@@ -54,13 +56,14 @@ export default class TrashCanUndoPlugin extends Plugin {
         this.onCapture(e),
       );
       this.register(capture.install());
-      const textCapture = new TextDeletionCapture(
+      const editCapture = new EditCapture(
         this.app,
         this.store,
-        () => ({ enabled: this.settings.keepText, minChars: this.settings.minTextChars, maxBytes: this.settings.maxEntryMB * MB }),
+        () => ({ enabled: this.settings.keepText, maxBytes: this.settings.maxEntryMB * MB }),
         () => void this.purge(),
       );
-      this.register(textCapture.install());
+      this.register(editCapture.install());
+      this.editCapture = editCapture;
       this.registerInterval(window.setInterval(() => void this.purge(), 60 * 60 * 1000));
     });
 
@@ -69,8 +72,13 @@ export default class TrashCanUndoPlugin extends Plugin {
         if (info.file) this.editedAt.set(info.file.path, Date.now());
       }),
     );
-    // 文章の控えは、ノートの名前が変わっても同じノートに戻す
-    this.registerEvent(this.app.vault.on("rename", (file, oldPath) => void this.store?.renamed(oldPath, file.path)));
+    // 編集の控えは、ノートの名前が変わっても同じノートで取り消す
+    this.registerEvent(
+      this.app.vault.on("rename", (file, oldPath) => {
+        this.editCapture?.seal(oldPath);
+        void this.store.renamed(oldPath, file.path);
+      }),
+    );
     this.registerEvent(
       this.app.vault.on("modify", (file) => {
         // 自分で戻したファイルの書き込みは編集に数えない
@@ -92,6 +100,7 @@ export default class TrashCanUndoPlugin extends Plugin {
 
   onunload(): void {
     window.clearTimeout(this.noticeTimer);
+    this.modal?.close();
   }
 
   async saveSettings(): Promise<void> {
@@ -101,7 +110,9 @@ export default class TrashCanUndoPlugin extends Plugin {
   }
 
   openTrash(): void {
-    new TrashModal(this.app, this).open();
+    this.modal?.close();
+    this.modal = new TrashModal(this.app, this);
+    this.modal.open();
   }
 
   /** 一番新しい削除（同時に削除したものはまとめて）を元に戻す。 */
@@ -120,7 +131,7 @@ export default class TrashCanUndoPlugin extends Plugin {
     this.restoring = true;
     let result;
     try {
-      result = await restoreEntries(this.app, this.store, entries);
+      result = await restoreEntries(this.app, this.store, entries, (path) => this.editCapture?.seal(path));
     } finally {
       this.restoring = false;
     }
@@ -129,9 +140,8 @@ export default class TrashCanUndoPlugin extends Plugin {
     }
     const ok = result.restored;
     const first = ok[0];
-    if (ok.length === 1 && first?.text) {
-      new Notice(t(`notice.text.${first.text}`, { name: displayName(first.path) }));
-    } else if (first) {
+    for (const e of result.edits) new Notice(t(`notice.edit.${e.result}`, { name: displayName(e.path) }));
+    if (first) {
       new Notice(ok.length === 1 ? t("notice.restored", { name: displayName(first.path) }) : t("notice.restoredMany", { count: ok.length }));
     }
     if (this.settings.reopen) {
@@ -145,7 +155,7 @@ export default class TrashCanUndoPlugin extends Plugin {
 
   /** 今 Ctrl/Cmd+Z（またはメニューの「取り消す」）で削除を戻してよいか。戻さないなら理由。 */
   private decide(doc: Document): { declined: DeclineReason | null; focus: FocusKind } {
-    // ノートの中の文章は対象にしない（エディタ自身の取り消しに任せ、戻すのはゴミ箱から）
+    // ノートの編集は対象にしない（エディタ自身の取り消しに任せ、戻すのはゴミ箱から）
     const deletions = this.store.deletions;
     const latest = deletions[deletions.length - 1];
     const focus = classifyFocus(doc.activeElement, doc.body.querySelector(".modal-container") !== null);
@@ -166,6 +176,11 @@ export default class TrashCanUndoPlugin extends Plugin {
   }
 
   private registerUndoKey(win: Window): void {
+    const composing = (text: string) => {
+      if (this.editCapture) this.editCapture.composing = text;
+    };
+    this.registerDomEvent(win, "compositionupdate", (evt) => composing(evt.data));
+    this.registerDomEvent(win, "compositionend", () => composing(""));
     this.registerDomEvent(
       win,
       "keydown",
@@ -260,11 +275,12 @@ export default class TrashCanUndoPlugin extends Plugin {
   private updateIndicators(): void {
     if (!this.statusEl || !this.store) return;
     const { t } = this.i18n;
-    const count = this.store.entries.length;
+    // 編集は入力するたびに増えるので、件数には削除したファイルとフォルダだけを出す
+    const count = this.store.deletions.length;
     const countEl = this.statusEl.querySelector(".tcu-status-count");
     countEl?.setText(count > 0 ? String(count) : "");
     this.statusEl.toggleClass("tcu-has-items", count > 0);
-    this.statusEl.setAttr("aria-label", count > 0 ? t("status.tooltip", { count }) : t("status.empty"));
+    this.statusEl.setAttr("aria-label", count > 0 ? t("status.tooltip", { count }) : t(this.store.entries.length > 0 ? "command.open" : "status.empty"));
     this.statusEl.setAttr("data-tooltip-position", "top");
   }
 
@@ -277,6 +293,7 @@ export default class TrashCanUndoPlugin extends Plugin {
     const fs: DataAdapter = this.app.vault.adapter; // rules-allow: adapter（設定フォルダの中は Vault API では扱えない）
     const base = normalizePath(`${this.manifest.dir ?? `${this.app.vault.configDir}/plugins/${this.manifest.id}`}/stash`);
     const blobs = `${base}/blobs`;
+    const edits = `${base}/edits.jsonl`;
     const ensure = async (dir: string) => {
       if (!(await fs.exists(dir))) await fs.mkdir(dir);
     };
@@ -285,6 +302,16 @@ export default class TrashCanUndoPlugin extends Plugin {
       writeIndex: async (text) => {
         await ensure(base);
         await fs.write(`${base}/index.json`, text);
+      },
+      readEdits: async () => ((await fs.exists(edits)) ? fs.read(edits) : null),
+      writeEdits: async (text) => {
+        await ensure(base);
+        await fs.write(edits, text);
+      },
+      appendEdits: async (text) => {
+        await ensure(base);
+        if (await fs.exists(edits)) await fs.append(edits, text);
+        else await fs.write(edits, text);
       },
       readBlob: (name) => fs.readBinary(`${blobs}/${name}`),
       writeBlob: async (name, data) => {

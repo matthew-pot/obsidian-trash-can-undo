@@ -2,7 +2,7 @@
 
 # Trash Can Undo
 
-> Estado: 0.2.0. Consulta los cambios en [CHANGELOG.md](CHANGELOG.md) (en inglés).
+> Estado: 0.3.0. Consulta los cambios en [CHANGELOG.md](CHANGELOG.md) (en inglés).
 
 ## Qué hace
 
@@ -11,7 +11,7 @@
 - En Mac, **Edit › Undo** en la barra de menús hace lo mismo.
 - Dentro de una nota, Ctrl/Cmd+Z restaura la eliminación solo si no has editado esa nota desde entonces; si la editaste, deshace tu edición como siempre. Los campos de texto (por ejemplo, al cambiar un nombre) y los cuadros de diálogo no se ven afectados.
 - Después de eliminar aparece un aviso con un botón **Deshacer**.
-- **El texto eliminado de una nota** también se guarda si tiene al menos 30 caracteres. Al restaurarlo desde la papelera vuelve a su lugar, que se encuentra por el texto de alrededor, incluso cuando ya no queda el historial de deshacer de la nota (tras cerrarla o reiniciar). Si no se encuentra ese lugar, se añade al final de la nota. Ctrl/Cmd+Z en la nota sigue deshaciendo tus ediciones como siempre, y el texto que vuelve (al deshacer o pegar) sale solo de la papelera.
+- **Cada edición de una nota** también se guarda, por corta que sea: lo que añades, eliminas o reescribes. Puedes deshacer cualquiera desde la papelera, en cualquier orden, incluso cuando ya no queda el historial de deshacer de la nota (tras cerrarla o reiniciar). El lugar se encuentra por el texto de alrededor; si esa parte ha cambiado desde entonces, la nota no se toca y puedes copiar el texto. Lo que escribes de forma continua cuenta como una sola edición, y deshacer una edición también se puede deshacer. Ctrl/Cmd+Z en la nota sigue deshaciendo tus ediciones como siempre.
 - La **papelera** abajo a la derecha muestra cuántos elementos se guardan. Haz clic en ella para verlos, filtrarlos, restaurarlos uno por uno o todos a la vez, o eliminarlos para siempre.
 - Los archivos vuelven a su lugar con sus fechas de creación y modificación. Si ahora hay algo con el mismo nombre, el archivo restaurado se llama, por ejemplo, `Note 1.md`. Las carpetas vuelven con todo su contenido. Los archivos que estaban abiertos en una pestaña se vuelven a abrir.
 - Funciona sin importar la opción de *Archivos eliminados* en *Configuración › Archivos y enlaces*, incluso *Eliminar permanentemente*.
@@ -27,8 +27,7 @@
 | Límite de tiempo para Ctrl/Cmd+Z | 10 minutos (las eliminaciones anteriores se restauran desde la papelera) |
 | Mostrar un aviso al eliminar | Activado |
 | Volver a abrir los archivos restaurados | Activado |
-| Guardar el texto eliminado de las notas | Activado |
-| Texto más corto que se guarda | 30 caracteres (sin contar espacios ni saltos de línea) |
+| Guardar las ediciones en las notas | Activado |
 | Papelera en la barra de estado / cinta | Barra de estado en escritorio, cinta en móviles |
 | Conservar durante | 30 días |
 | Eliminación más grande que se conserva | 100 MB |
@@ -40,7 +39,7 @@
 - La eliminación propia de Obsidian se sigue haciendo como siempre, así que un archivo restaurado también puede seguir en la papelera del sistema o en la carpeta `.trash` de la bóveda.
 - Los cambios o eliminaciones hechos fuera de Obsidian (Finder, sincronización desde otro dispositivo) no se detectan.
 - Las eliminaciones más grandes que *Eliminación más grande que se conserva* no se guardan; un aviso lo indica.
-- El texto eliminado de las notas se detecta al guardar la nota, así que también incluye cambios de otros plugins y de Obsidian Sync. Solo se vigilan las notas Markdown. El texto que cortas y pegas en otra nota se queda en la papelera hasta que caduca.
+- Las ediciones se detectan al guardar la nota, así que también incluyen cambios de otros plugins y de Obsidian Sync. Solo se vigilan las notas Markdown.
 
 ## Instalación (manual)
 
