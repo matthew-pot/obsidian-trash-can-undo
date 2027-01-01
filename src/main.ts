@@ -257,7 +257,6 @@ export default class TrashCanUndoPlugin extends Plugin {
       this.statusEl = this.addStatusBarItem();
       this.statusEl.addClass("tcu-status", "mod-clickable");
       setIcon(this.statusEl.createSpan({ cls: "tcu-status-icon" }), "trash-2");
-      this.statusEl.createSpan({ cls: "tcu-status-count" });
       this.statusEl.addEventListener("click", () => this.openTrash());
     } else if (!this.settings.statusBar && this.statusEl) {
       this.statusEl.remove();
@@ -275,10 +274,8 @@ export default class TrashCanUndoPlugin extends Plugin {
   private updateIndicators(): void {
     if (!this.statusEl || !this.store) return;
     const { t } = this.i18n;
-    // 編集は入力するたびに増えるので、件数には削除したファイルとフォルダだけを出す
+    // 件数はツールチップだけに出す。編集は入力するたびに増えるので、削除したファイルとフォルダだけを数える
     const count = this.store.deletions.length;
-    const countEl = this.statusEl.querySelector(".tcu-status-count");
-    countEl?.setText(count > 0 ? String(count) : "");
     this.statusEl.toggleClass("tcu-has-items", count > 0);
     this.statusEl.setAttr("aria-label", count > 0 ? t("status.tooltip", { count }) : t(this.store.entries.length > 0 ? "command.open" : "status.empty"));
     this.statusEl.setAttr("data-tooltip-position", "top");

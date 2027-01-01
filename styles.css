@@ -5,11 +5,10 @@
 .tcu-status {
   display: flex;
   align-items: center;
-  gap: 4px;
   color: var(--text-accent);
 }
 
-/* ライトモードのアクセントカラーは明るめで、明るい背景では文字（件数）が読みにくいので少し濃くする */
+/* ライトモードのアクセントカラーは明るめで、明るい背景では見えにくいので少し濃くする */
 .theme-light .tcu-status {
   color: color-mix(in srgb, var(--text-accent) 75%, var(--text-normal));
 }
@@ -27,14 +26,6 @@
 .status-bar-item .tcu-status-icon .svg-icon {
   --icon-size: var(--icon-l);
   --icon-stroke: var(--icon-s-stroke-width);
-}
-
-.tcu-status-count {
-  font-weight: var(--font-semibold);
-}
-
-.tcu-status-count:empty {
-  display: none;
 }
 
 .tcu-notice-undo {

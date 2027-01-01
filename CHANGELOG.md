@@ -2,6 +2,11 @@
 
 All notable changes to Trash Can Undo. Versions follow the release tags on GitHub.
 
+## 0.3.1 — 2027-01-01
+
+### Changed
+- The trash can in the status bar no longer shows a number next to it. The number of deleted files and folders is still in its tooltip.
+
 ## 0.3.0 — 2026-12-31
 
 ### Added
